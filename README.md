@@ -1,71 +1,87 @@
-# Toubilib
+# Toubilib – Medical Appointment REST API
 
-API REST de prise de rendez-vous médicaux — PHP 8.5, Slim 4, PHP-DI, PostgreSQL.
-Architecture hexagonale (domaine / application / adaptateurs).
+REST API to book and manage medical appointments, built with **PHP 8, Slim 4, PHP-DI and PostgreSQL** following a **hexagonal architecture** (domain / application / adapters).
 
-TD couverts : **TD1.1** (architecture hexagonale, annulation), **TD1.2** (injection de dépendances),
-**TD1.3** (DTO, validation, création de RDV), **TD1.4** (API REST, HATEOAS, CORS).
+Individual project – BUT Informatique, 3rd year, Web and Mobile Development track, IUT Nancy-Charlemagne (France), 2026.
 
----
+![PHP](https://img.shields.io/badge/PHP-8-777BB4?logo=php&logoColor=white)
+![Slim](https://img.shields.io/badge/Slim-4-74a045)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-Pest-F28D1A)
 
-## Démarrage
+## Features
 
-Prérequis : Docker Desktop (ou Docker Engine + Compose).
+- List practitioners and see their details, schedule and booked time slots
+- Book an appointment, with business-rule validation
+- Cancel, mark as attended ("honored") or mark as missed an appointment
+- JSON responses with **HATEOAS links** (only the actions allowed for the current state are shown)
+- JSON error responses with the right HTTP status codes (400, 404, 405, 409, 422)
+- CORS middleware
+
+## Tech stack
+
+| Layer | Tools |
+|---|---|
+| API | PHP 8, Slim 4, PSR-7 |
+| Architecture | Hexagonal (ports and adapters), dependency injection with PHP-DI, DTOs, validators |
+| Database | PostgreSQL with PDO, Adminer |
+| Tests | Pest (unit tests with in-memory repositories), Bruno (API test collection) |
+| Environment | Docker, Docker Compose |
+
+## Getting started
+
+Requirement: Docker Desktop (or Docker Engine + Compose).
 
 ```bash
-# 1. Fichiers de configuration (non versionnés : ils contiennent les mots de passe)
+# 1. Configuration files (not versioned: they hold the passwords)
 cp toubilib.env.dist toubilib.env
 cp app/config/.env.dist app/config/.env
 
-# 2. Lancement (le premier démarrage exécute composer install)
+# 2. Start (the first start runs composer install)
 docker compose up -d
 ```
 
-La base est créée et remplie automatiquement au premier démarrage à partir de `app/sql/*.sql`.
+The database is created and filled automatically on first start from `app/sql/*.sql`.
 
 | Service | URL |
 |---|---|
 | API | http://localhost:7080 |
-| Contrôle API + BD | http://localhost:7080/health |
-| Adminer | http://localhost:8880 (système PostgreSQL, serveur `toubilib.db`, identifiants de `toubilib.env`) |
+| API + database health check | http://localhost:7080/health |
+| Adminer | http://localhost:8880 (PostgreSQL, server `toubilib.db`, credentials from `toubilib.env`) |
 
-Réinitialiser la base (supprime les RDV créés pendant les tests) :
+Reset the database (removes the appointments created during tests):
 
 ```bash
 docker compose down && docker compose up -d
 ```
 
----
-
 ## Tests
 
-Tests unitaires Pest (domaine, DTO, services) — sans base de données, grâce à des repositories en mémoire :
+Pest unit tests (domain, DTOs, services) run without a database thanks to in-memory repositories:
 
 ```bash
 docker compose exec api.toubilib php vendor/bin/pest
 ```
 
-Tests de l'API : collection **Bruno** dans `bruno/`
-(Open Collection → dossier `bruno` → environnement `local` → *Run*).
+API tests: **Bruno** collection in `bruno/` (Open Collection → `bruno` folder → `local` environment → *Run*).
 
----
+## Endpoints
 
-## Routes
-
-| # | Fonctionnalité | Méthode et URI | Succès | Erreurs |
+| # | Feature | Method and URI | Success | Errors |
 |---|---|---|---|---|
-| 1 | Lister les praticiens | `GET /praticiens` | 200 | |
-| 2 | Détail d'un praticien | `GET /praticiens/{id}` | 200 | 404 |
-| 3 | Détail d'un RDV | `GET /rdvs/{id}` | 200 | 404 |
-| 4 | Agenda d'un praticien | `GET /praticiens/{id}/rdvs?debut=&fin=` | 200 | 404, 422 |
-| 5 | Créer un RDV | `POST /rdvs` | 201 + `Location` | 400, 409, 422 |
-| 6 | Annuler un RDV | `PATCH /rdvs/{id}/annuler` | 200 | 404, 409 |
-| 7 | Créneaux occupés | `GET /praticiens/{id}/creneaux?debut=&fin=` | 200 | 404, 422 |
-| – | Honorer / ignorer un RDV | `PATCH /rdvs/{id}/honorer` · `/ignorer` | 200 | 404, 409 |
+| 1 | List practitioners | `GET /praticiens` | 200 | |
+| 2 | Practitioner details | `GET /praticiens/{id}` | 200 | 404 |
+| 3 | Appointment details | `GET /rdvs/{id}` | 200 | 404 |
+| 4 | Practitioner schedule | `GET /praticiens/{id}/rdvs?debut=&fin=` | 200 | 404, 422 |
+| 5 | Book an appointment | `POST /rdvs` | 201 + `Location` | 400, 409, 422 |
+| 6 | Cancel an appointment | `PATCH /rdvs/{id}/annuler` | 200 | 404, 409 |
+| 7 | Booked time slots | `GET /praticiens/{id}/creneaux?debut=&fin=` | 200 | 404, 422 |
+| – | Mark attended / missed | `PATCH /rdvs/{id}/honorer` · `/ignorer` | 200 | 404, 409 |
 
-`debut` et `fin` : `2025-12-05` (journée entière) ou `2025-12-05T08:00:00`.
+`debut` and `fin` (start and end): `2025-12-05` (whole day) or `2025-12-05T08:00:00`.
 
-Corps de `POST /rdvs` :
+`POST /rdvs` body:
 
 ```json
 {
@@ -76,45 +92,45 @@ Corps de `POST /rdvs` :
 }
 ```
 
-`motif_visite` : `CI` consultation initiale (30 min), `CO` consultation (20 min), `CS` consultation de suivi (15 min).
+`motif_visite` (reason for the visit): `CI` first consultation (30 min), `CO` consultation (20 min), `CS` follow-up (15 min).
 
-### Format des réponses
+### Response format
 
-Ressources et collections suivent la même structure, avec liens HATEOAS :
+Resources and collections share the same structure, with HATEOAS links:
 
 ```json
 { "type": "ressource", "rendez_vous": { "...": "..." }, "links": { "self": { "href": "/rdvs/..." } } }
 ```
 
-Les liens `annuler`, `honorer` et `ignorer` ne sont présents que si le RDV est encore `PREVU`.
-Les erreurs sont renvoyées en JSON : `{ "error": { "status": 409, "message": "..." } }`.
+The `annuler`, `honorer` and `ignorer` links are only present while the appointment is still `PREVU` (scheduled).
+Errors are returned as JSON: `{ "error": { "status": 409, "message": "..." } }`.
 
----
+## Business rules
 
-## Règles métier (création et changement d'état d'un RDV)
+- The appointment must be in the future, **Monday to Friday**, fully inside **09:00–12:00** or **14:00–19:00**.
+- A **first consultation** is only possible if the practitioner accepts new patients.
+- The time slot must not **overlap** another appointment of the practitioner (cancelled appointments free their slot).
+- An appointment only changes state while it is `PREVU`: **cancel** before it starts, **mark attended** or **missed** once it has started.
 
-- Date dans le futur, du **lundi au vendredi**, RDV entièrement compris dans **09:00–12:00** ou **14:00–19:00**
-  (plages déduites des données existantes).
-- Une **consultation initiale** n'est possible que si le praticien accepte de nouveaux patients.
-- Le créneau ne doit **chevaucher** aucun RDV du praticien (les RDV annulés libèrent leur créneau).
-- Un RDV ne change d'état que s'il est `PREVU` : **annuler** avant qu'il commence,
-  **honorer** ou **ignorer** une fois commencé.
-
----
-
-## Organisation du code
+## Code organization
 
 ```
 app/
 ├── config/
-│   ├── settings.php      valeurs de configuration (lues dans .env)
-│   ├── services.php      PDO, repositories, services métier  ┐ conteneur PHP-DI
-│   ├── api.php           actions et middlewares Slim          ┘ sans autowire
+│   ├── settings.php      configuration values (read from .env)
+│   ├── services.php      PDO, repositories, business services  ┐ PHP-DI container
+│   ├── api.php           Slim actions and middlewares          ┘ (no autowiring)
 │   ├── routes.php
 │   └── bootstrap.php
 ├── src/
-│   ├── domain/           entités et règles métier, exceptions métier
-│   ├── application/      services (cas d'utilisation), DTO, validateur, ports (interfaces)
-│   └── adapters/         api/ (actions, middlewares Slim) et pdo/ (repositories PostgreSQL)
-└── tests/pest/           domaine/, dto/, services/, fakes/ (repositories en mémoire)
+│   ├── domain/           entities, business rules and exceptions
+│   ├── application/      services (use cases), DTOs, validator, ports (interfaces)
+│   └── adapters/         api/ (Slim actions, middlewares) and pdo/ (PostgreSQL repositories)
+└── tests/pest/           domaine/, dto/, services/, fakes/ (in-memory repositories)
 ```
+
+> The domain only depends on its own interfaces: `services.php` binds each port to its adapter, so the database can be replaced by in-memory repositories in the tests.
+
+## Author
+
+**André Alan Vergara de Loera** – [GitHub](https://github.com/Andreww-Vergara)
